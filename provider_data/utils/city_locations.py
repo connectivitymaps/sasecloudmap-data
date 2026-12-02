@@ -71,13 +71,14 @@ def geocode_city(city: str, country: str, subdivision: str = "") -> dict:
     if not country_code:
         raise ValueError(f"Cannot locate {city}: unknown country {country}")
 
-    # Provider labels for a territory, a county seat, and a French abbreviation.
+    # Resolve specific published labels without matching a different named locality.
     city_aliases = {
-        "Hong Kong SAR": "Hong Kong",
-        "Changhua County": "Changhua",
-        "St. Ghislain": "Saint-Ghislain",
+        ("CN", "Hong Kong SAR"): "Hong Kong",
+        ("TW", "Changhua County"): "Changhua",
+        ("BE", "St. Ghislain"): "Saint-Ghislain",
+        ("MX", "Querétaro"): "Santiago de Querétaro",
     }
-    query = city_aliases.get(city, city)
+    query = city_aliases.get((country_code, city), city)
     if query == "Hong Kong" and country_code == "CN":
         country_code = "HK"
     if city == country == "Bahrain":

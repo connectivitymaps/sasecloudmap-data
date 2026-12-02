@@ -14,6 +14,7 @@ import pytest
         ("Changhua County", "Taiwan", "", 24.07, 120.56),
         ("St. Ghislain", "Belgium", "", 50.45, 3.82),
         ("Bahrain", "Bahrain", "", 26.23, 50.59),
+        ("Querétaro", "Mexico", "", 20.59, -100.39),
     ],
 )
 def test_city_locations_resolve_named_cities_in_the_right_country_and_state(

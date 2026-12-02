@@ -50,7 +50,7 @@ Google Cloud CDN uses Google's current [cache location list](https://docs.cloud.
 
 CDN markers use representative city centers from [GeoNames](https://www.geonames.org/), loaded offline through [geonamescache](https://github.com/yaph/geonamescache). They are not facility coordinates. Lookups use the published country and, when provided, the US state. Unresolvable locations fail the refresh instead of disappearing from the output. AWS's country-wide Bahrain label uses its capital, Manama, as the representative point. GeoNames data is licensed under [CC BY](https://www.geonames.org/export/).
 
-Google's Dallas/Fort Worth metro uses the midpoint of the two city centers. Changhua County uses its county seat, Changhua.
+Google's Dallas/Fort Worth metro uses the midpoint of the two city centers. Changhua County uses its county seat, Changhua. Querétaro resolves to the Santiago de Querétaro metro, rather than a smaller locality with the same name elsewhere in Mexico.
 
 ## help
 
