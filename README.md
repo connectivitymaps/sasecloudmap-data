@@ -42,6 +42,12 @@ uv run pytest tests/ -v
 - `EXTRA_CA_CERT_FILE` optionally adds a local corporate CA for Python HTTPS requests
 - `RELAX_X509_STRICT=1` is a separate local-only escape hatch for OpenSSL 3 certificate strictness issues
 
+## CDN location data
+
+CloudFront uses AWS's [standard PoP city list](https://aws.amazon.com/cloudfront/features/#points-of-presence-pops). Embedded ISP PoPs are excluded. Its provider name is `cloudfront` and its app type is `cdn`.
+
+CDN markers use representative city centers from [GeoNames](https://www.geonames.org/), loaded offline through [geonamescache](https://github.com/yaph/geonamescache). They are not facility coordinates. Lookups use the published country and, when provided, the US state. Unresolvable locations fail the refresh instead of disappearing from the output. AWS's country-wide Bahrain label uses its capital, Manama, as the representative point. GeoNames data is licensed under [CC BY](https://www.geonames.org/export/).
+
 ## help
 
 ```shell
