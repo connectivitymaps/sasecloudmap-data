@@ -240,3 +240,25 @@ def test_main_update_workflow_does_not_enable_proxy():
     assert 'name: "Export HTTPS proxy environment"' not in job_block
     assert "provider_data.utils.update_proxy_endpoint" not in job_block
     assert "HTTPS_PROXY=" not in job_block
+
+
+def test_dev_workflow_reuses_akamai_geocoding_before_refresh():
+    job = _job_block(
+        _read_workflow(".github/workflows/update_dev_unified.yaml"), "update-providers"
+    )
+    cache = _step_block(job, "Restore Akamai geocoding")
+    save = _step_block(job, "Save Akamai geocoding")
+
+    assert "if: matrix.provider.provider_name == 'akamai'" in cache
+    assert "path: .cache/akamai-geocoding" in cache
+    assert "${{ github.run_id }}-${{ github.run_attempt }}" in cache
+    assert "restore-keys:" in cache
+    assert "uses: actions/cache/restore@v5" in cache
+    assert "uses: actions/cache/save@v5" in save
+    assert "always()" in save
+    assert "matrix.provider.provider_name == 'akamai'" in save
+    assert "hashFiles('.cache/akamai-geocoding/*.json') != ''" in save
+    assert "path: .cache/akamai-geocoding" in save
+    assert job.index('name: "Restore Akamai geocoding"') < job.index(
+        'name: "Refresh ${{ matrix.provider.provider_name }}"'
+    )

@@ -15,6 +15,9 @@ import pytest
         ("St. Ghislain", "Belgium", "", 50.45, 3.82),
         ("Bahrain", "Bahrain", "", 26.23, 50.59),
         ("Querétaro", "Mexico", "", 20.59, -100.39),
+        ("Mc Rae", "US", "GA", 32.07, -82.90),
+        ("Coeur d Alene", "US", "ID", 47.68, -116.78),
+        ("Central District", "HK", "", 22.283, 114.158),
     ],
 )
 def test_city_locations_resolve_named_cities_in_the_right_country_and_state(
@@ -47,6 +50,7 @@ def test_city_locations_keep_dallas_fort_worth_as_one_metro_marker():
         ("Definitely not a real city", "Germany", ""),
         ("Berlin", "US", "Virginia"),
         ("Hong Kong", "Germany", ""),
+        ("---", "HK", ""),
     ],
 )
 def test_city_locations_fail_instead_of_skipping_or_using_another_state(

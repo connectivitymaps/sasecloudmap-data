@@ -70,6 +70,15 @@ jobs:
         run: |
           uv run python -m provider_data.utils.update_proxy_endpoint --propagation-seconds 15
 
+      - name: "Restore Akamai geocoding"
+        id: akamai_geocoding
+        if: matrix.provider.provider_name == 'akamai'
+        uses: actions/cache/restore@v5
+        with:
+          path: .cache/akamai-geocoding
+          key: akamai-geocoding-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: akamai-geocoding-v1-
+
       - name: "Prepare output directory"
         run: |
           mkdir -p output
@@ -83,6 +92,14 @@ jobs:
           source .env
           set +a
           HTTPS_PROXY="https://${PROXY_ENDPOINT}:443" uv run provider_data/${{ matrix.provider.script }}.py --refresh
+
+      - name: "Save Akamai geocoding"
+        if: always() && matrix.provider.provider_name == 'akamai' && hashFiles('.cache/akamai-geocoding/*.json') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: .cache/akamai-geocoding
+          key: ${{ steps.akamai_geocoding.outputs.cache-primary-key }}
 
       - name: "Check refreshed output exists"
         id: output_exists

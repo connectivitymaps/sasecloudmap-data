@@ -25,12 +25,16 @@ def nominatim_get(url: str, **kwargs) -> httpx.Response:
     """GET Nominatim with the application-identifying headers it requires."""
     headers = {**nominatim_headers(), **kwargs.pop("headers", {})}
     for attempt in range(4):
+        delay = 5 * (attempt + 1)
         try:
-            return httpx.get(url, headers=headers, **kwargs)
+            response = httpx.get(url, headers=headers, **kwargs)
         except httpx.ProxyError as exc:
             # Proxy IP allowlist updates can outlast the workflow's initial wait.
             if str(exc) != "403 Forbidden" or attempt == 3:
                 raise
-            delay = 5 * (attempt + 1)
             print(f"Proxy connection denied; retrying in {delay}s.")
-            time.sleep(delay)
+        else:
+            if response.status_code not in {502, 503, 504} or attempt == 3:
+                return response
+            print(f"Nominatim HTTP {response.status_code}; retrying in {delay}s.")
+        time.sleep(delay)

@@ -69,3 +69,36 @@ def test_nominatim_get_does_not_retry_origin_denials(monkeypatch):
         == 403
     )
     assert sleeps == []
+
+
+@pytest.mark.parametrize("status", [502, 503, 504])
+def test_nominatim_get_retries_temporary_gateway_errors(monkeypatch, status):
+    from provider_data.utils import geocoding
+
+    responses = iter(
+        [httpx.Response(status), httpx.Response(200, json=[{"lat": "1", "lon": "2"}])]
+    )
+    sleeps = []
+    monkeypatch.setattr(geocoding.httpx, "get", lambda *a, **k: next(responses))
+    monkeypatch.setattr(time, "sleep", sleeps.append)
+
+    assert geocoding.nominatim_get(
+        "https://nominatim.openstreetmap.org/search"
+    ).json() == [{"lat": "1", "lon": "2"}]
+    assert sleeps == [5]
+
+
+def test_nominatim_get_returns_failure_after_bounded_gateway_retries(monkeypatch):
+    from provider_data.utils import geocoding
+
+    sleeps = []
+    monkeypatch.setattr(geocoding.httpx, "get", lambda *a, **k: httpx.Response(503))
+    monkeypatch.setattr(time, "sleep", sleeps.append)
+
+    assert (
+        geocoding.nominatim_get(
+            "https://nominatim.openstreetmap.org/search"
+        ).status_code
+        == 503
+    )
+    assert sleeps == [5, 10, 15]

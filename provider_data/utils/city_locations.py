@@ -30,15 +30,30 @@ def _city_point(city: str, country_code: str, subdivision: str) -> tuple[float, 
             if candidate["admin1code"] == state_code
         ]
     query = city.casefold()
-    candidates = [
+    matches = [
         candidate
         for candidate in candidates
         if query == candidate["name"].casefold()
         or any(query == alias.casefold() for alias in candidate["alternatenames"])
     ]
+    if not matches and any(char.isalnum() for char in city):
+        # Published labels may differ only by spaces or punctuation (Mc Rae/McRae).
+        def compact_name(value: str) -> str:
+            return "".join(char for char in value.casefold() if char.isalnum())
+
+        compact_query = compact_name(city)
+        matches = [
+            candidate
+            for candidate in candidates
+            if compact_query == compact_name(candidate["name"])
+            or any(
+                compact_query == compact_name(alias)
+                for alias in candidate["alternatenames"]
+            )
+        ]
     # Prefer the named city over another place which merely lists it as an alias.
-    exact = [c for c in candidates if c["name"].casefold() == city.casefold()]
-    candidates = exact or candidates
+    exact = [c for c in matches if c["name"].casefold() == city.casefold()]
+    candidates = exact or matches
     if not candidates:
         raise ValueError(f"Cannot locate {city}, {subdivision}, {country_code}")
     city_record = max(candidates, key=lambda candidate: candidate["population"])
@@ -73,6 +88,7 @@ def geocode_city(city: str, country: str, subdivision: str = "") -> dict:
 
     # Resolve specific published labels without matching a different named locality.
     city_aliases = {
+        ("HK", "Central District"): "Central",
         ("CN", "Hong Kong SAR"): "Hong Kong",
         ("TW", "Changhua County"): "Changhua",
         ("BE", "St. Ghislain"): "Saint-Ghislain",
