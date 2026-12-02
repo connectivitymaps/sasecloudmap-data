@@ -1,6 +1,7 @@
 """Shared geocoding helpers."""
 
 import os
+import time
 
 import httpx
 
@@ -23,4 +24,13 @@ def nominatim_headers() -> dict[str, str]:
 def nominatim_get(url: str, **kwargs) -> httpx.Response:
     """GET Nominatim with the application-identifying headers it requires."""
     headers = {**nominatim_headers(), **kwargs.pop("headers", {})}
-    return httpx.get(url, headers=headers, **kwargs)
+    for attempt in range(4):
+        try:
+            return httpx.get(url, headers=headers, **kwargs)
+        except httpx.ProxyError as exc:
+            # Proxy IP allowlist updates can outlast the workflow's initial wait.
+            if str(exc) != "403 Forbidden" or attempt == 3:
+                raise
+            delay = 5 * (attempt + 1)
+            print(f"Proxy connection denied; retrying in {delay}s.")
+            time.sleep(delay)

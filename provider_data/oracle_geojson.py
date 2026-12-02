@@ -129,8 +129,10 @@ def get_oracle_data() -> list[dict]:
         print(f"  [{index}/{len(rows)}] {row['region_name']} ({row['region_key']})")
         location = geocode_region_location(row["region_location"], city)
         if location is None:
-            print(f"    Skipping {row['region_name']}: geocoding failed")
-            continue
+            raise RuntimeError(
+                "Oracle refresh incomplete: geocoding failed for "
+                f"{row['region_name']} ({row['region_key']})"
+            )
         location["siteCode"] = row["region_key"]
         locations.append(location)
 

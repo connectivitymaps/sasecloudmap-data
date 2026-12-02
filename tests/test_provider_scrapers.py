@@ -2,6 +2,7 @@ import importlib
 import sys
 from pathlib import Path
 
+import httpx
 import pytest
 
 PROVIDER_DIR = Path(__file__).resolve().parent.parent / "provider_data"
@@ -212,6 +213,35 @@ def test_oracle_geocode_region_location_uses_nominatim(monkeypatch):
         "coordinates": ["-33.8688", "151.2093"],
         "countryCode": "AU",
     }
+
+
+@pytest.mark.parametrize("status_code", [200, 403])
+def test_oracle_rejects_incomplete_refresh(monkeypatch, status_code):
+    oracle_geojson = import_provider_module(monkeypatch, "oracle_geojson")
+    html = """
+    <table><thead><tr><th>Region Name</th></tr></thead><tbody>
+      <tr><td>Australia East (Sydney)</td><td>ap-sydney-1</td>
+          <td>Sydney, Australia</td><td>SYD</td></tr>
+      <tr><td>Australia Southeast (Melbourne)</td><td>ap-melbourne-1</td>
+          <td>Melbourne, Australia</td><td>MEL</td></tr>
+    </tbody></table>
+    """
+
+    def get(url, **kwargs):
+        request = httpx.Request("GET", url)
+        if url == oracle_geojson.ORACLE_REGIONS_URL:
+            return httpx.Response(200, text=html, request=request)
+        if "Sydney" in url:
+            return httpx.Response(
+                200, json=[{"lat": "-33.8688", "lon": "151.2093"}], request=request
+            )
+        return httpx.Response(status_code, json=[], request=request)
+
+    monkeypatch.setattr(oracle_geojson.httpx, "get", get)
+    monkeypatch.setattr(oracle_geojson.time, "sleep", lambda _: None)
+
+    with pytest.raises(RuntimeError, match="Oracle refresh incomplete.*MEL"):
+        oracle_geojson.get_oracle_data()
 
 
 def test_fastly_extracts_location_code_and_coordinates(monkeypatch):
