@@ -78,7 +78,7 @@ def geocode_city(city: str, country: str, subdivision: str = "") -> dict:
         "St. Ghislain": "Saint-Ghislain",
     }
     query = city_aliases.get(city, city)
-    if query == "Hong Kong":
+    if query == "Hong Kong" and country_code == "CN":
         country_code = "HK"
     if city == country == "Bahrain":
         query = countries["BH"]["capital"]

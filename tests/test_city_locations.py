@@ -42,7 +42,11 @@ def test_city_locations_keep_dallas_fort_worth_as_one_metro_marker():
 
 @pytest.mark.parametrize(
     ("city", "country", "subdivision"),
-    [("Definitely not a real city", "Germany", ""), ("Berlin", "US", "Virginia")],
+    [
+        ("Definitely not a real city", "Germany", ""),
+        ("Berlin", "US", "Virginia"),
+        ("Hong Kong", "Germany", ""),
+    ],
 )
 def test_city_locations_fail_instead_of_skipping_or_using_another_state(
     city, country, subdivision

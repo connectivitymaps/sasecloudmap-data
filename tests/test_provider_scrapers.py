@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+
 PROVIDER_DIR = Path(__file__).resolve().parent.parent / "provider_data"
 
 
@@ -637,3 +638,47 @@ def test_cloudfront_geocode_city_uses_real_city_coordinates(monkeypatch):
     assert location["countryCode"] == "DE"
     assert 52 < location["coordinates"][0] < 53
     assert 13 < location["coordinates"][1] < 14
+
+
+def test_googlecloud_parse_label_splits_city_state_and_country(monkeypatch):
+    googlecloud_geojson = import_provider_module(monkeypatch, "googlecloud_geojson")
+
+    assert googlecloud_geojson.parse_label("Amsterdam, Netherlands") == {
+        "city": "Amsterdam",
+        "state": "",
+        "country": "Netherlands",
+    }
+    assert googlecloud_geojson.parse_label("Ashburn, VA, USA") == {
+        "city": "Ashburn",
+        "state": "VA",
+        "country": "USA",
+    }
+    assert googlecloud_geojson.parse_label("Singapore") == {
+        "city": "Singapore",
+        "state": "",
+        "country": "Singapore",
+    }
+
+
+def test_googlecloud_get_data_resolves_current_metro_list(monkeypatch):
+    googlecloud_geojson = import_provider_module(monkeypatch, "googlecloud_geojson")
+
+    class Response:
+        text = """<h2 id="points_of_presence">Points of presence</h2><ul>
+            <li>Amsterdam, Netherlands</li><li>New York, NY, USA</li></ul>
+            <h2 id="whats_next">What's next</h2>"""
+
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(googlecloud_geojson.httpx, "get", lambda *_, **__: Response())
+    data = googlecloud_geojson.get_googlecloud_data()
+
+    assert [(row["name"], row["countryCode"]) for row in data] == [
+        ("Amsterdam", "NL"),
+        ("New York", "US"),
+    ]
+    assert 52 < data[0]["coordinates"][0] < 53
+    assert 4 < data[0]["coordinates"][1] < 5
+    assert 40 < data[1]["coordinates"][0] < 41
+    assert -74.3 < data[1]["coordinates"][1] < -73.7

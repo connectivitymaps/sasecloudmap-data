@@ -46,7 +46,11 @@ uv run pytest tests/ -v
 
 CloudFront uses AWS's [standard PoP city list](https://aws.amazon.com/cloudfront/features/#points-of-presence-pops). Embedded ISP PoPs are excluded. Its provider name is `cloudfront` and its app type is `cdn`.
 
+Google Cloud CDN uses Google's current [cache location list](https://docs.cloud.google.com/cdn/docs/locations), including opt-in locations. Its provider name is `googlecloud` and its app type is `cdn`. The older diagram-marker JSON contains displaced coordinates and is not used.
+
 CDN markers use representative city centers from [GeoNames](https://www.geonames.org/), loaded offline through [geonamescache](https://github.com/yaph/geonamescache). They are not facility coordinates. Lookups use the published country and, when provided, the US state. Unresolvable locations fail the refresh instead of disappearing from the output. AWS's country-wide Bahrain label uses its capital, Manama, as the representative point. GeoNames data is licensed under [CC BY](https://www.geonames.org/export/).
+
+Google's Dallas/Fort Worth metro uses the midpoint of the two city centers. Changhua County uses its county seat, Changhua.
 
 ## help
 
