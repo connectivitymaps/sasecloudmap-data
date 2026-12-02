@@ -111,6 +111,7 @@ def test_write_and_post_sets_timeout_for_prod_sync_requests(monkeypatch, tmp_pat
     )
 
     assert len(get_calls) == 1
+    assert get_calls[0]["headers"]["auth"] == "auth-token"
     assert get_calls[0].get("timeout") is not None
     assert len(post_calls) == 1
     assert post_calls[0].get("timeout") is not None

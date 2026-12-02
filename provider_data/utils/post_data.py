@@ -47,7 +47,7 @@ def write_and_post(
         base_url = f"{parsed_url.scheme}://{parsed_url.netloc}"
         dev = httpx.get(
             f"{base_url}/api/{provider_name}",
-            headers={"bms": os.environ["BMS"]},
+            headers=headers,
             timeout=REQUEST_TIMEOUT,
             **http_request_kwargs(),
         )
