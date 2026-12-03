@@ -39,6 +39,7 @@ def main():
         headers=headers,
         **http_request_kwargs(),
     )
+    resp.raise_for_status()
     print(f"updating {base_url}: {resp.text}")
 
     # Clear cache
@@ -56,6 +57,7 @@ def main():
         json=cache_data,
         **http_request_kwargs(),
     )
+    cache_resp.raise_for_status()
     print(f"clearing cache for {cache_host}: {cache_resp.text}")
 
 

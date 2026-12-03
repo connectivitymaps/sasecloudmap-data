@@ -14,7 +14,7 @@ Each provider script must keep this contract:
 
 - Assign a literal string `provider_name` (parsed via AST by `provider_discovery.py`; cannot start with `_`, and may differ from the script stem, e.g., `cisco_umbrella_geojson.py` -> `cisco`, `fortinet_geojson.py` -> `fortisase`).
 - Define `friendly_name` (non-empty string) and `app_type` (list of site keys: `"sase"`, `"cdn"`, or both).
-- Support CLI flags `--refresh` (fetch source and write `output/<provider_name>.json`), `--dev` (post local output to `DEV_HOSTNAME`), and `--prod` (copy current dev API data to `PROD_HOSTNAME`).
+- Support CLI flags `--refresh` (fetch source and write `output/<provider_name>.json`), `--dev` (post local output to `DEV_HOSTNAME`), and `--prod` (copy current dev API data to `PROD_HOSTNAME`). With both flags set, publish the same validated local payload to both environments after staging accepts it.
 
 Use the shared utilities in `provider_data/utils/` instead of hand-rolling I/O or networking:
 
@@ -35,12 +35,10 @@ Generated output must be a non-empty GeoJSON `FeatureCollection` of `Point` feat
 Feature properties:
 
 - `city` (required): human-readable display label (fall back to site code only when source city is blank).
-- `countryCode` (optional): uppercase ISO-2 code used as a safety guard for 50 km coordinate clustering in `../sasecloudmap/src/tableData.js`.
+- `countryCode` (optional): uppercase ISO-2 code.
 - `siteCode` (optional): provider site/POP/IATA code; required on Cloudflare for route lookup in `../sasecloudmap/src/connectionRoute.js`.
 
-Match locations deterministically by coordinates and `countryCode` in the frontend; avoid LLM normalization, broad alias tables, or fuzzy string matching as the primary key.
-
-When changing GeoJSON properties, `app_type`, or Worker POST payloads, inspect `../sasecloudmap/src/index.ts`, `../sasecloudmap/src/connectionRoute.js`, and `../sasecloudmap/src/tableData.js`, and update tests in both apps.
+When changing GeoJSON properties, `app_type`, or Worker POST payloads, inspect `../sasecloudmap/src/index.ts` and `../sasecloudmap/src/connectionRoute.js`, and update tests in both apps.
 
 ## Workflows & Snapshots
 

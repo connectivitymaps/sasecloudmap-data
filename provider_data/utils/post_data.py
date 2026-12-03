@@ -32,31 +32,27 @@ def write_and_post(
     if update_dev:
         with open(f"output/{provider_name}.json") as f:
             payload["data"] = json.load(f)
-            validate_geojson_output(provider_name, payload["data"])
-            dev = httpx.post(
-                f"{os.environ['DEV_HOSTNAME']}{provider_name}",
-                headers=headers,
-                json=payload,
-                timeout=REQUEST_TIMEOUT,
-                **http_request_kwargs(),
-            )
-            print(f"dev update: {dev.text}")
-    if update_prod:
-        url = os.environ["DEV_HOSTNAME"]
-        parsed_url = urlparse(url)
+        validate_geojson_output(provider_name, payload["data"])
+    elif update_prod:
+        parsed_url = urlparse(os.environ["DEV_HOSTNAME"])
         base_url = f"{parsed_url.scheme}://{parsed_url.netloc}"
-        dev = httpx.get(
+        staging_data = httpx.get(
             f"{base_url}/api/{provider_name}",
             headers=headers,
             timeout=REQUEST_TIMEOUT,
             **http_request_kwargs(),
         )
-        payload["data"] = dev.json()
-        prod = httpx.post(
-            f"{os.environ['PROD_HOSTNAME']}{provider_name}",
-            headers=headers,
-            json=payload,
-            timeout=REQUEST_TIMEOUT,
-            **http_request_kwargs(),
-        )
-        print(f"prod update: {prod.text}")
+        staging_data.raise_for_status()
+        payload["data"] = staging_data.json()
+
+    for target, enabled in (("DEV", update_dev), ("PROD", update_prod)):
+        if enabled:
+            result = httpx.post(
+                f"{os.environ[f'{target}_HOSTNAME']}{provider_name}",
+                headers=headers,
+                json=payload,
+                timeout=REQUEST_TIMEOUT,
+                **http_request_kwargs(),
+            )
+            result.raise_for_status()
+            print(f"{target.lower()} update: {result.text}")

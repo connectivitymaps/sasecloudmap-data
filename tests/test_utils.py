@@ -5,16 +5,8 @@ from concurrent.futures import Future
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import httpx
 import pytest
-
-
-class DummyResponse:
-    def __init__(self, text="ok", json_data=None):
-        self.text = text
-        self._json_data = {} if json_data is None else json_data
-
-    def json(self):
-        return self._json_data
 
 
 def stub_run_all_executor(monkeypatch, run_all, result=(True, None)):
@@ -64,7 +56,7 @@ def test_write_and_post_sets_timeout_for_dev_update(monkeypatch, tmp_path):
 
     def fake_post(url, **kwargs):
         calls.append({"url": url, **kwargs})
-        return DummyResponse()
+        return httpx.Response(200, request=httpx.Request("POST", url))
 
     monkeypatch.setattr(post_data.httpx, "post", fake_post)
 
@@ -94,11 +86,15 @@ def test_write_and_post_sets_timeout_for_prod_sync_requests(monkeypatch, tmp_pat
 
     def fake_get(url, **kwargs):
         get_calls.append({"url": url, **kwargs})
-        return DummyResponse(json_data={"type": "FeatureCollection", "features": []})
+        return httpx.Response(
+            200,
+            json={"type": "FeatureCollection", "features": [{}]},
+            request=httpx.Request("GET", url),
+        )
 
     def fake_post(url, **kwargs):
         post_calls.append({"url": url, **kwargs})
-        return DummyResponse()
+        return httpx.Response(200, request=httpx.Request("POST", url))
 
     monkeypatch.setattr(post_data.httpx, "get", fake_get)
     monkeypatch.setattr(post_data.httpx, "post", fake_post)
@@ -115,6 +111,109 @@ def test_write_and_post_sets_timeout_for_prod_sync_requests(monkeypatch, tmp_pat
     assert get_calls[0].get("timeout") is not None
     assert len(post_calls) == 1
     assert post_calls[0].get("timeout") is not None
+
+
+@pytest.mark.parametrize("staging_status", [200, 503])
+def test_combined_publish_uses_the_uploaded_payload(
+    monkeypatch, tmp_path, staging_status
+):
+    from provider_data.utils import post_data
+
+    write_output_file(tmp_path, "provider")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("AUTH", "test")
+    monkeypatch.setenv("BMS", "test")
+    monkeypatch.setenv("DEV_HOSTNAME", "https://dev.example.test/add?provider=")
+    monkeypatch.setenv("PROD_HOSTNAME", "https://prod.example.test/add?provider=")
+    monkeypatch.setattr(post_data, "load_dotenv", lambda: None)
+    staging = "https://dev.example.test/add?provider=provider"
+    production = "https://prod.example.test/add?provider=provider"
+    calls = []
+
+    def upload(url, *, json, **kwargs):
+        calls.append((url, json["data"]))
+        return httpx.Response(
+            staging_status if url == staging else 200,
+            request=httpx.Request("POST", url),
+        )
+
+    monkeypatch.setattr(post_data.httpx, "post", upload)
+    monkeypatch.setattr(
+        post_data.httpx, "get", lambda *a, **k: pytest.fail("unexpected staging read")
+    )
+
+    if staging_status == 200:
+        post_data.write_and_post(
+            "provider", "Provider", ["sase"], update_dev=True, update_prod=True
+        )
+        local_data = json.loads((tmp_path / "output" / "provider.json").read_text())
+        assert calls == [(staging, local_data), (production, local_data)]
+    else:
+        with pytest.raises(httpx.HTTPStatusError):
+            post_data.write_and_post(
+                "provider", "Provider", ["sase"], update_dev=True, update_prod=True
+            )
+        assert [url for url, _ in calls] == [staging]
+
+
+@pytest.mark.parametrize("failed_step", ["staging read", "production upload"])
+def test_prod_only_publish_reports_http_failures(monkeypatch, failed_step):
+    from provider_data.utils import post_data
+
+    monkeypatch.setenv("AUTH", "test")
+    monkeypatch.setenv("BMS", "test")
+    monkeypatch.setenv("DEV_HOSTNAME", "https://dev.example.test/add?provider=")
+    monkeypatch.setenv("PROD_HOSTNAME", "https://prod.example.test/add?provider=")
+    monkeypatch.setattr(post_data, "load_dotenv", lambda: None)
+    payload = {"type": "FeatureCollection", "features": [{}]}
+    uploads = []
+
+    def staging(url, **kwargs):
+        return httpx.Response(
+            503 if failed_step == "staging read" else 200,
+            json=payload,
+            request=httpx.Request("GET", url),
+        )
+
+    def production(url, **kwargs):
+        uploads.append(url)
+        return httpx.Response(503, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(post_data.httpx, "get", staging)
+    monkeypatch.setattr(post_data.httpx, "post", production)
+
+    with pytest.raises(httpx.HTTPStatusError):
+        post_data.write_and_post("provider", "Provider", ["sase"], update_prod=True)
+    assert len(uploads) == (failed_step == "production upload")
+
+
+@pytest.mark.parametrize("failed_step", ["index", "purge"])
+def test_index_rebuild_reports_http_failures(monkeypatch, failed_step):
+    from provider_data.utils import generate_sitemap
+
+    monkeypatch.setenv("AUTH", "test")
+    monkeypatch.setenv("PROD_HOSTNAME", "https://prod.example.test/add?provider=")
+    monkeypatch.setenv("CACHE_PURGE_KEY", "test")
+    monkeypatch.setenv("CLOUDFLARE_ZONE_ID", "test")
+    monkeypatch.setattr(generate_sitemap, "load_dotenv", lambda: None)
+    monkeypatch.setattr(sys, "argv", ["generate_sitemap", "--prod"])
+    purges = []
+
+    def rebuild(url, **kwargs):
+        return httpx.Response(
+            503 if failed_step == "index" else 200, request=httpx.Request("GET", url)
+        )
+
+    def purge(url, **kwargs):
+        purges.append(url)
+        return httpx.Response(503, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(generate_sitemap.httpx, "get", rebuild)
+    monkeypatch.setattr(generate_sitemap.httpx, "post", purge)
+
+    with pytest.raises(httpx.HTTPStatusError):
+        generate_sitemap.main()
+    assert len(purges) == (failed_step == "purge")
 
 
 def test_generate_sitemap_import_has_no_dotenv_side_effect(monkeypatch):
@@ -161,6 +260,38 @@ def test_run_provider_uses_current_python_interpreter(monkeypatch):
         "provider_data/cloudflare_geojson.py",
         "--refresh",
     ]
+
+
+def test_combined_run_keeps_refreshed_output_on_publish_failure(monkeypatch, tmp_path):
+    from provider_data import run_all
+
+    scripts = tmp_path / "provider_data"
+    scripts.mkdir()
+    provider = scripts / "fixture.py"
+    provider.write_text(
+        """import sys
+from pathlib import Path
+provider_name = "fixture"
+if "--refresh" in sys.argv:
+    Path("output").mkdir()
+    Path("output/fixture.json").write_text('{"type":"FeatureCollection","features":[{"type":"Feature"}]}')
+if "--dev" in sys.argv:
+    sys.exit("test publish failure")
+"""
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(run_all, "discover_providers", lambda: [provider])
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["run_all.py", "--refresh", "--dev", "--skip-sitemap", "--fail-on-any-failure"],
+    )
+
+    with pytest.raises(SystemExit) as exc_info:
+        run_all.main()
+
+    assert exc_info.value.code == 1
+    assert (tmp_path / "output" / "fixture.json").is_file()
 
 
 def test_run_all_uses_single_worker_for_refresh(monkeypatch):

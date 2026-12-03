@@ -68,34 +68,38 @@ def max_workers_for_run(refresh: bool) -> int:
 
 def run_provider(
     script_path: Path, refresh: bool, dev: bool, prod: bool
-) -> tuple[bool, str]:
-    """Run a single provider script via subprocess.
-
-    Returns (success, error_message).
-    """
-    cmd = [sys.executable, str(script_path)]
+) -> tuple[bool, tuple[str, str] | None]:
+    """Run a provider's refresh and publication as separate subprocesses."""
+    phases = []
     if refresh:
-        cmd.append("--refresh")
-    if dev:
-        cmd.append("--dev")
-    if prod:
-        cmd.append("--prod")
+        phases.append(["--refresh"])
+    publish = [flag for flag, enabled in (("--dev", dev), ("--prod", prod)) if enabled]
+    if publish:
+        phases.append(publish)
 
-    try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            cwd=script_path.parent.parent,  # Run from repo root
-        )
-        if result.returncode != 0:
+    for flags in phases:
+        try:
+            result = subprocess.run(
+                [sys.executable, str(script_path), *flags],
+                capture_output=True,
+                text=True,
+                cwd=script_path.parent.parent,  # Run from repo root
+            )
+            if result.returncode == 0:
+                continue
             stderr = result.stderr.strip() or result.stdout.strip() or "Unknown error"
-            short_err, full_err = extract_error_summary(stderr)
-            return False, (short_err, full_err)
-        return True, None
-    except Exception as e:
-        err_msg = f"{type(e).__name__}: {e}"
-        return False, (err_msg, err_msg)
+            error = extract_error_summary(stderr)
+        except Exception as exc:
+            err_msg = f"{type(exc).__name__}: {exc}"
+            error = (err_msg, err_msg)
+
+        if flags == ["--refresh"]:
+            removed_output = remove_failed_refresh_output(script_path)
+            if removed_output is not None:
+                print(f"🧹 Removed partial output: {removed_output}")
+        return False, error
+
+    return True, None
 
 
 def remove_failed_refresh_output(script_path: Path) -> Path | None:
@@ -225,11 +229,6 @@ def main():
                 short_err, full_err = error
                 print(f"❌ {provider_name}: {short_err}")
                 results["failed"].append((provider_name, short_err, full_err))
-
-                if args.refresh:
-                    removed_output = remove_failed_refresh_output(script_path)
-                    if removed_output is not None:
-                        print(f"🧹 Removed partial output: {removed_output}")
 
                 if args.fail_fast:
                     print("\n💥 Fail-fast enabled, stopping")
