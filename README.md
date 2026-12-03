@@ -48,19 +48,15 @@ CloudFront uses AWS's [standard PoP city list](https://aws.amazon.com/cloudfront
 
 Google Cloud CDN uses Google's current [cache location list](https://docs.cloud.google.com/cdn/docs/locations), including opt-in locations. Its provider name is `googlecloud` and its app type is `cdn`. The older diagram-marker JSON contains displaced coordinates and is not used.
 
-Akamai uses its maintained [RFC 8805 CSV geofeed](https://ipgeo.akamai.com/akamai-geofeed.csv), not the older infrastructure map JSON. One marker represents each distinct country/subdivision/city combination; multiple IP prefixes in the same location do not add markers. The refresh prints the feed's publication date and reports prefixes without a city, which cannot be mapped. Names and countries come from the feed; coordinates are representative place centers. These markers show Akamai-declared IP locations, not a count of physical PoPs. Its provider name is `akamai` and its app type is `cdn`.
+Akamai uses the `edge` array from its [global infrastructure map JSON](https://www.akamai.com/site/en.linode-network-map.json). The CDN markers use the published city labels and coordinates. Its provider name is `akamai` and its app type is `cdn`.
 
 ```shell
 uv run provider_data/akamai_geojson.py --refresh
 ```
 
-Akamai reuses GeoNames for US state-constrained lookups and locations without a subdivision. Other places use Nominatim, with country and subdivision checks and a one-second delay between requests. Legacy subdivision codes in the feed are matched to their current equivalents. Successful Nominatim lookups are cached in `.cache/akamai-geocoding/` and saved by the dev workflow even if a refresh or deploy fails. An unresolved named location fails the refresh instead of disappearing from the map.
-
 CloudFront and Google Cloud CDN markers use representative city centers from [GeoNames](https://www.geonames.org/), loaded offline through [geonamescache](https://github.com/yaph/geonamescache). They are not facility coordinates. Lookups use the published country and, when provided, the US state. Unresolvable locations fail the refresh instead of disappearing from the output. AWS's country-wide Bahrain label uses its capital, Manama, as the representative point. GeoNames data is licensed under [CC BY](https://www.geonames.org/export/).
 
 Google's Dallas/Fort Worth metro uses the midpoint of the two city centers. Changhua County uses its county seat, Changhua. Querétaro resolves to the Santiago de Querétaro metro, rather than a smaller locality with the same name elsewhere in Mexico.
-
-Akamai's `Central District` label resolves to Central, Hong Kong. Its `One Hundred Mile House` label is searched as `100 Mile House`; the published label is retained in the output. City matching also accepts spacing and punctuation differences such as `Mc Rae`/`McRae`, within the same country and US state.
 
 ## help
 
