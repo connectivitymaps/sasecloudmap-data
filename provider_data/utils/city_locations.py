@@ -75,6 +75,8 @@ def geocode_city(city: str, country: str, subdivision: str = "") -> dict:
         "Kingdom of Saudi Arabia": "SA",
         "Czech Republic": "CZ",
         "Netherlands": "NL",
+        "Türkiye": "TR",
+        "Hong Kong SAR": "HK",
     }
     country_code = aliases.get(country)
     if not country_code:
@@ -89,10 +91,15 @@ def geocode_city(city: str, country: str, subdivision: str = "") -> dict:
     # Resolve specific published labels without matching a different named locality.
     city_aliases = {
         ("HK", "Central District"): "Central",
+        ("HK", "Chai Wan"): "Chai Wan Estate",
         ("CN", "Hong Kong SAR"): "Hong Kong",
         ("TW", "Changhua County"): "Changhua",
+        ("TW", "Taipei City"): "Taipei",
         ("BE", "St. Ghislain"): "Saint-Ghislain",
+        ("FR", "Saint Denis"): "Saint-Denis",
         ("MX", "Querétaro"): "Santiago de Querétaro",
+        ("US", "Needham Heights"): "Needham",
+        ("ZA", "Isando"): "Johannesburg",
     }
     query = city_aliases.get((country_code, city), city)
     if query == "Hong Kong" and country_code == "CN":

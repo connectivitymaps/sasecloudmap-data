@@ -18,6 +18,12 @@ import pytest
         ("Mc Rae", "US", "GA", 32.07, -82.90),
         ("Coeur d Alene", "US", "ID", 47.68, -116.78),
         ("Central District", "HK", "", 22.283, 114.158),
+        ("Chai Wan", "Hong Kong SAR", "", 22.26, 114.24),
+        ("Istanbul", "Türkiye", "", 41.01, 28.95),
+        ("Needham Heights", "USA", "MA", 42.28, -71.23),
+        ("Saint Denis", "France", "", 48.94, 2.35),
+        ("Taipei City", "Taiwan", "", 25.05, 121.53),
+        ("Isando", "South Africa", "", -26.20, 28.04),
     ],
 )
 def test_city_locations_resolve_named_cities_in_the_right_country_and_state(
