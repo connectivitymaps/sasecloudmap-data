@@ -17,6 +17,9 @@ from provider_data.utils.skeleton import geojson_skeleton
 AZURE_FRONT_DOOR_URL = (
     "https://learn.microsoft.com/en-us/azure/frontdoor/edge-locations-by-region"
 )
+AZURE_ABBREVIATIONS_URL = (
+    "https://learn.microsoft.com/en-us/azure/frontdoor/edge-locations-by-abbreviation"
+)
 
 
 class PopRow(TypedDict):
@@ -46,12 +49,10 @@ def parse_location(label: str) -> tuple[str, str, str]:
     return parts[0], parts[1], parts[2]
 
 
-def _find_pop_table(soup: BeautifulSoup):
-    heading = soup.find("h2", id="microsoft-pop-locations")
+def _find_pop_table(soup: BeautifulSoup, section_id: str):
+    heading = soup.find("h2", id=section_id)
     if heading is None:
-        raise ValueError(
-            "Could not find Azure Front Door Microsoft POP locations section"
-        )
+        raise ValueError(f"Could not find Azure Front Door section: {section_id}")
 
     for sibling in heading.next_siblings:
         if sibling.name == "h2":
@@ -62,7 +63,7 @@ def _find_pop_table(soup: BeautifulSoup):
             nested_table = sibling.find("table")
             if nested_table is not None:
                 return nested_table
-    raise ValueError("Could not find Azure Front Door Microsoft POP locations table")
+    raise ValueError(f"Could not find Azure Front Door table: {section_id}")
 
 
 def extract_pop_rows(html: str) -> list[PopRow]:
@@ -74,7 +75,7 @@ def extract_pop_rows(html: str) -> list[PopRow]:
     for footnote in soup.find_all("sup"):
         footnote.decompose()
 
-    table = _find_pop_table(soup)
+    table = _find_pop_table(soup, "microsoft-pop-locations")
     tbody = table.find("tbody") or table
 
     rows: list[PopRow] = []
@@ -114,15 +115,45 @@ def extract_pop_rows(html: str) -> list[PopRow]:
     return rows
 
 
-def get_azure_data() -> list[dict]:
-    """Fetch Azure Front Door POP data and resolve every city center."""
-    resp = httpx.get(AZURE_FRONT_DOOR_URL, timeout=30, **http_request_kwargs())
-    resp.raise_for_status()
+def extract_abbreviation_rows(html: str) -> list[PopRow]:
+    """Include newer public POP cities missing from Microsoft's metro table."""
+    table = _find_pop_table(BeautifulSoup(html, "html.parser"), "pop-locations")
+    rows = []
+    for tr in table.find_all("tr"):
+        cells = tr.find_all("td")
+        if not cells:
+            continue
+        if len(cells) != 3:
+            raise ValueError("Malformed Azure Front Door abbreviation row")
+        city, state, country = parse_location(cells[1].get_text(" ", strip=True))
+        rows.append(
+            {
+                "region": cells[2].get_text(" ", strip=True),
+                "city": city,
+                "state": state,
+                "country": country,
+            }
+        )
+    if not rows:
+        raise ValueError("No Azure Front Door abbreviation locations found")
+    return rows
 
-    rows = extract_pop_rows(resp.text)
-    print(f"Found {len(rows)} POP cities. Resolving GeoNames city centers.")
+
+def get_azure_data() -> list[dict]:
+    """Resolve both official city lists, retaining one marker per city point."""
+    rows = []
+    for url, extract in (
+        (AZURE_FRONT_DOOR_URL, extract_pop_rows),
+        (AZURE_ABBREVIATIONS_URL, extract_abbreviation_rows),
+    ):
+        resp = httpx.get(url, timeout=30, **http_request_kwargs())
+        resp.raise_for_status()
+        source_rows = extract(resp.text)
+        print(f"Found {len(source_rows)} source rows at {url}")
+        rows.extend(source_rows)
 
     locations = []
+    seen_points = set()
     for index, row in enumerate(rows, start=1):
         parts = [row["city"]]
         if row["state"]:
@@ -130,9 +161,13 @@ def get_azure_data() -> list[dict]:
         if row["country"] != row["city"]:
             parts.append(row["country"])
         print(f"  [{index}/{len(rows)}] {', '.join(parts)}")
-        locations.append(geocode_city(row["city"], row["country"], row["state"]))
+        location = geocode_city(row["city"], row["country"], row["state"])
+        point = tuple(location["coordinates"])
+        if point not in seen_points:
+            seen_points.add(point)
+            locations.append(location)
 
-    print(f"Done. Geocoded {len(locations)}/{len(rows)} POPs.")
+    print(f"Done. Resolved {len(rows)} source rows to {len(locations)} city markers.")
     return locations
 
 

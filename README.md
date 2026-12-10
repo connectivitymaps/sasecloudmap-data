@@ -48,7 +48,7 @@ CloudFront uses AWS's [standard PoP city list](https://aws.amazon.com/cloudfront
 
 Google Cloud CDN uses Google's current [cache location list](https://docs.cloud.google.com/cdn/docs/locations), including opt-in locations. Its provider name is `googlecloud` and its app type is `cdn`. The older diagram-marker JSON contains displaced coordinates and is not used.
 
-Azure Front Door uses Microsoft's [POP locations by region](https://learn.microsoft.com/en-us/azure/frontdoor/edge-locations-by-region) public POP table. Azure US Government edge locations are excluded. Its provider name is `azure` and its app type is `cdn`.
+Azure Front Door combines Microsoft's public [POP locations by metro](https://learn.microsoft.com/en-us/azure/frontdoor/edge-locations-by-region) and [POP locations by abbreviation](https://learn.microsoft.com/en-us/azure/frontdoor/edge-locations-by-abbreviation). The lists differ: the abbreviation list includes additions such as Newport and Jamnagar that the metro list omits. Both lists must resolve completely; locations resolving to the same city point produce one marker, keeping the metro list's label first. Azure US Government edge locations are excluded. Its provider name is `azure` and its app type is `cdn`.
 
 Akamai uses the `edge` array from its [global infrastructure map JSON](https://www.akamai.com/site/en.linode-network-map.json). The CDN markers use the published city labels and coordinates. Its provider name is `akamai` and its app type is `cdn`.
 
@@ -58,7 +58,7 @@ uv run provider_data/akamai_geojson.py --refresh
 
 CloudFront, Google Cloud CDN, and Azure Front Door markers use representative city centers from [GeoNames](https://www.geonames.org/), loaded offline through [geonamescache](https://github.com/yaph/geonamescache). They are not facility coordinates. Lookups use the published country and, when provided, the US state. Unresolvable locations fail the refresh instead of disappearing from the output. AWS's country-wide Bahrain label uses its capital, Manama, as the representative point. GeoNames data is licensed under [CC BY](https://www.geonames.org/export/).
 
-Google's Dallas/Fort Worth metro uses the midpoint of the two city centers. Changhua County uses its county seat, Changhua. Querétaro resolves to the Santiago de Querétaro metro, rather than a smaller locality with the same name elsewhere in Mexico. Azure's Needham Heights resolves to Needham, MA; Chai Wan resolves to Chai Wan Estate in Hong Kong; Saint Denis resolves to Saint-Denis in the Paris metro; and Isando resolves to the Johannesburg metro.
+Google's Dallas/Fort Worth metro uses the midpoint of the two city centers. Changhua County uses its county seat, Changhua. Querétaro resolves to the Santiago de Querétaro metro, rather than a smaller locality with the same name elsewhere in Mexico. Azure's Needham Heights resolves to Needham, MA; Chai Wan resolves to Chai Wan Estate in Hong Kong; and Saint Denis resolves to Saint-Denis in the Paris metro. Isando uses its [GeoNames suburb point](https://www.geonames.org/994526/isando.html), which is absent from the bundled city dataset, instead of central Johannesburg.
 
 ## help
 

@@ -15,6 +15,7 @@ import pytest
         ("St. Ghislain", "Belgium", "", 50.45, 3.82),
         ("Bahrain", "Bahrain", "", 26.23, 50.59),
         ("Querétaro", "Mexico", "", 20.59, -100.39),
+        ("Queretaro", "Mexico", "", 20.59, -100.39),
         ("Mc Rae", "US", "GA", 32.07, -82.90),
         ("Coeur d Alene", "US", "ID", 47.68, -116.78),
         ("Central District", "HK", "", 22.283, 114.158),
@@ -23,7 +24,8 @@ import pytest
         ("Needham Heights", "USA", "MA", 42.28, -71.23),
         ("Saint Denis", "France", "", 48.94, 2.35),
         ("Taipei City", "Taiwan", "", 25.05, 121.53),
-        ("Isando", "South Africa", "", -26.20, 28.04),
+        ("Isando", "South Africa", "", -26.14, 28.21),
+        ("Busan", "Korea", "", 35.10, 129.03),
     ],
 )
 def test_city_locations_resolve_named_cities_in_the_right_country_and_state(
@@ -48,6 +50,14 @@ def test_city_locations_keep_dallas_fort_worth_as_one_metro_marker():
     assert location["countryCode"] == "US"
     assert 32.5 < location["coordinates"][0] < 33
     assert -97.5 < location["coordinates"][1] < -96.5
+
+
+def test_isando_uses_its_own_geonames_point_instead_of_johannesburg():
+    from provider_data.utils.city_locations import geocode_city
+
+    location = geocode_city("Isando", "South Africa")
+
+    assert location["coordinates"] == pytest.approx([-26.13955, 28.20934], abs=0.001)
 
 
 @pytest.mark.parametrize(

@@ -19,6 +19,9 @@ def _country_cities() -> dict[str, list[dict]]:
 
 
 def _city_point(city: str, country_code: str, subdivision: str) -> tuple[float, float]:
+    if (country_code, city) == ("ZA", "Isando"):
+        # GeoNames 994526 is a suburb omitted from geonamescache's city dataset.
+        return -26.13955, 28.20934
     gazetteer = _gazetteer()
     candidates = _country_cities().get(country_code, [])
     if country_code == "US" and subdivision:
@@ -77,6 +80,7 @@ def geocode_city(city: str, country: str, subdivision: str = "") -> dict:
         "Netherlands": "NL",
         "Türkiye": "TR",
         "Hong Kong SAR": "HK",
+        "Korea": "KR",
     }
     country_code = aliases.get(country)
     if not country_code:
@@ -99,7 +103,6 @@ def geocode_city(city: str, country: str, subdivision: str = "") -> dict:
         ("FR", "Saint Denis"): "Saint-Denis",
         ("MX", "Querétaro"): "Santiago de Querétaro",
         ("US", "Needham Heights"): "Needham",
-        ("ZA", "Isando"): "Johannesburg",
     }
     query = city_aliases.get((country_code, city), city)
     if query == "Hong Kong" and country_code == "CN":

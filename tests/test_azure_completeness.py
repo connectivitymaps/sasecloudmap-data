@@ -201,7 +201,14 @@ def test_azure_get_data_resolves_locations_to_geojson(monkeypatch):
     azure = load_azure(monkeypatch)
 
     class Response:
-        text = """
+        def __init__(self, text):
+            self.text = text
+
+        def raise_for_status(self):
+            pass
+
+    responses = {
+        azure.AZURE_FRONT_DOOR_URL: """
         <h2 id="microsoft-pop-locations">Microsoft POP locations</h2>
         <table>
           <tbody>
@@ -215,12 +222,20 @@ def test_azure_get_data_resolves_locations_to_geojson(monkeypatch):
             </tr>
           </tbody>
         </table>
-        """
-
-        def raise_for_status(self):
-            pass
-
-    monkeypatch.setattr(azure.httpx, "get", lambda *_, **__: Response())
+        """,
+        "https://learn.microsoft.com/en-us/azure/frontdoor/edge-locations-by-abbreviation": """
+        <h2 id="pop-locations">POP Locations</h2>
+        <table><tbody>
+          <tr><td>AMS / AM</td><td>Amsterdam, Netherlands</td><td>West Europe</td></tr>
+          <tr><td>CWL</td><td>Newport, United Kingdom</td><td>UK West, Europe</td></tr>
+          <tr><td>JGA</td><td>Jamnagar, India</td><td>West India, Asia</td></tr>
+          <tr><td>PUS</td><td>Busan, Korea</td><td>Korea South, Asia</td></tr>
+          <tr><td>OSA</td><td>Osaka, Japan</td><td>Japan West, Asia</td></tr>
+          <tr><td>OSA2</td><td>Osaka-shi, Japan</td><td>Japan West, Asia</td></tr>
+        </tbody></table>
+        """,
+    }
+    monkeypatch.setattr(azure.httpx, "get", lambda url, **_: Response(responses[url]))
 
     locations = azure.get_azure_data()
     features = azure.convert_to_geojson(locations)
@@ -229,4 +244,24 @@ def test_azure_get_data_resolves_locations_to_geojson(monkeypatch):
         {"city": "Amsterdam", "countryCode": "NL"},
         {"city": "Saint Denis", "countryCode": "FR"},
         {"city": "Istanbul", "countryCode": "TR"},
+        {"city": "Newport", "countryCode": "GB"},
+        {"city": "Jamnagar", "countryCode": "IN"},
+        {"city": "Busan", "countryCode": "KR"},
+        {"city": "Osaka", "countryCode": "JP"},
     ]
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<h2>Other section</h2><table><tr><td>CWL</td><td>Newport, United Kingdom</td><td>UK West</td></tr></table>",
+        '<h2 id="pop-locations">POP Locations</h2><table><tbody></tbody></table>',
+        '<h2 id="pop-locations">POP Locations</h2><table><tr><td>CWL</td><td>Newport, United Kingdom</td></tr></table>',
+        '<h2 id="pop-locations">POP Locations</h2><table><tr><td>CWL</td><td></td><td>UK West</td></tr></table>',
+    ],
+)
+def test_azure_rejects_missing_empty_or_malformed_abbreviation_table(monkeypatch, html):
+    azure = load_azure(monkeypatch)
+
+    with pytest.raises(ValueError):
+        azure.extract_abbreviation_rows(html)
